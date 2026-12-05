@@ -36,7 +36,6 @@ jobs:
           make install
           echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$prefix/lib" >> "$GITHUB_ENV"
-          echo "LIBGPIOD_INSTALL=$prefix" >> "$GITHUB_ENV"
       - name: Meson setup
         run: |
           meson setup build \
@@ -63,8 +62,8 @@ jobs:
           /tmp/firmware-test
       - name: Build firmware-free Debian package
         run: |
-          gpiod_lib="$(find "$LIBGPIOD_INSTALL/lib" -maxdepth 1 -type f -name 'libgpiod.so.3.*' -print -quit)"
-          test -n "$gpiod_lib"
+          gpiod_lib="$RUNNER_TEMP/libgpiod/lib/libgpiod.so.3.1.2"
+          test -f "$gpiod_lib"
           GPIOD_LIB="$gpiod_lib" BUILD_DIR=build VERSION=2.3-2 \
             OUT_DIR=dist packaging/build-deb.sh
           dpkg-deb --info dist/fprintd-fte7001_2.3-2_amd64.deb
