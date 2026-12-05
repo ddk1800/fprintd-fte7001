@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+
+DEV=spi-FTE7001:00
+SYSDEV=/sys/bus/spi/devices/$DEV
+
+for _ in $(seq 1 50); do
+    [[ -e "$SYSDEV" ]] && break
+    sleep 0.1
+done
+[[ -e "$SYSDEV" ]] || { echo "FTE7001 SPI device did not appear" >&2; exit 1; }
+
+/usr/sbin/modprobe spidev
+bufsiz=$(cat /sys/module/spidev/parameters/bufsiz)
+[[ "$bufsiz" == 32768 ]] || {
+    echo "spidev bufsiz=$bufsiz; reboot to load packaged 32768-byte setting" >&2
+    exit 1
+}
+printf 'spidev\n' > "$SYSDEV/driver_override"
+if [[ -L "$SYSDEV/driver" ]] && [[ "$(basename "$(readlink -f "$SYSDEV/driver")")" != spidev ]]; then
+    printf '%s\n' "$DEV" > "$SYSDEV/driver/unbind"
+fi
+if [[ ! -L "$SYSDEV/driver" ]]; then
+    printf '%s\n' "$DEV" > /sys/bus/spi/drivers/spidev/bind
+fi
+/usr/bin/udevadm settle
+[[ -L "$SYSDEV/driver" && "$(basename "$(readlink -f "$SYSDEV/driver")")" == spidev ]]
+[[ -e /dev/spidev0.0 ]]

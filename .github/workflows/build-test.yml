@@ -1,0 +1,57 @@
+name: build-and-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Detect local firmware
+        id: firmware
+        run: |
+          if [[ -f libfprint/drivers/ft9338-firmware.inc ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Driver build skipped: proprietary firmware is not in the public source tree."
+          fi
+      - name: Install dependencies
+        if: steps.firmware.outputs.available == 'true'
+        run: |
+          pacman -Syu --noconfirm \
+            base-devel git meson ninja gcc \
+            glib2 glib2-devel libgpiod libgusb libusb libgudev \
+            json-glib cairo pixman openssl gtk3 \
+            gobject-introspection
+      - name: Meson setup
+        if: steps.firmware.outputs.available == 'true'
+        run: |
+          meson setup build \
+            -Ddrivers=fte7001 \
+            -Dudev_rules=disabled \
+            -Dintrospection=false \
+            -Ddoc=false \
+            -Dgtk-examples=false
+      - name: Build
+        if: steps.firmware.outputs.available == 'true'
+        run: ninja -C build
+
+  matcher-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build and run matcher regression test
+        run: |
+          gcc -O2 -Wall -I libfprint/drivers \
+            -o /tmp/matcher-test \
+            tests/fte7001/matcher-test.c \
+            libfprint/drivers/fte7001-matcher.c -lm
+          /tmp/matcher-test

@@ -1,0 +1,21 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: libfprint-fte7001
+Source: https://github.com/blacksamuraiiii/libfprint-fte7001
+
+Files: *
+Copyright: libfprint contributors and FTE7001 Linux contributors
+License: LGPL-2.1-or-later
+ See /usr/share/common-licenses/LGPL-2.1.
+
+Files: usr/lib/fprintd-fte7001/libgpiod.so.3*
+Copyright: libgpiod contributors
+License: LGPL-2.1-or-later
+ The libgpiod runtime is a separate shared library; its upstream license
+ and notices are reproduced in the package documentation when available.
+
+Files: usr/lib/fprintd-fte7001/libfprint-2.so.2*
+Copyright: libfprint contributors and FTE7001 Linux contributors
+License: LGPL-2.1-or-later
+ The binary also embeds a proprietary FocalTech FT9338 firmware image. That
+ firmware is not covered by this license. This local package is not cleared
+ for redistribution; see docs/firmware.md in the source tree.

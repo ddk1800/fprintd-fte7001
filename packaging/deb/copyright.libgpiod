@@ -1,0 +1,7 @@
+libgpiod 2.1.3 license notice (source package: libgpiod)
+
+The bundled private runtime shared library is distributed under
+LGPL-2.1-or-later. The license text is available at
+/usr/share/common-licenses/LGPL-2.1; source and upstream notices are available
+from the libgpiod project. Redistribution of this shared library requires
+compliance with LGPL-2.1-or-later.

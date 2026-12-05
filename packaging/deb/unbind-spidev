@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+DEV=spi-FTE7001:00
+SYSDEV=/sys/bus/spi/devices/$DEV
+[[ -e "$SYSDEV" ]] || exit 0
+
+if [[ -e "$SYSDEV/driver_override" ]]; then
+    : > "$SYSDEV/driver_override"
+fi
+if [[ -L "$SYSDEV/driver" ]] && [[ "$(basename "$(readlink -f "$SYSDEV/driver")")" == spidev ]]; then
+    printf '%s\n' "$DEV" > /sys/bus/spi/drivers/spidev/unbind
+fi
+/usr/bin/udevadm settle || true

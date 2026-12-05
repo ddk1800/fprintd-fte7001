@@ -1,0 +1,15 @@
+[Unit]
+Description=Bind FTE7001 fingerprint sensor to spidev
+ConditionPathExists=/sys/bus/spi/devices/spi-FTE7001:00
+After=systemd-modules-load.service systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+Before=fprintd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/fte7001/bind-spidev
+ExecStop=/usr/libexec/fte7001/unbind-spidev
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

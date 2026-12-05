@@ -1,0 +1,12 @@
+*.o
+*.swp
+_build
+build/
+build-probe/
+dist/
+__pycache__/
+*.py[cod]
+*.deb
+*.pgm
+*.log
+libfprint/drivers/ft9338-firmware.inc
