@@ -73,8 +73,13 @@ jobs:
             echo "::error::missing libgpiod runtime at $GPIOD_LIB"
             exit 1
           fi
-          GPIOD_LIB="$GPIOD_LIB" BUILD_DIR=build VERSION=2.3-2 \
-            OUT_DIR=dist packaging/build-deb.sh
+          if ! GPIOD_LIB="$GPIOD_LIB" BUILD_DIR=build VERSION=2.3-2 \
+            OUT_DIR=dist packaging/build-deb.sh \
+            > "$RUNNER_TEMP/package-build.log" 2>&1; then
+            cat "$RUNNER_TEMP/package-build.log"
+            echo "::error::package build failed: $(tail -n 1 "$RUNNER_TEMP/package-build.log")"
+            exit 1
+          fi
           dpkg-deb --info dist/fprintd-fte7001_2.3-2_amd64.deb
           install -d /tmp/pkgroot
           dpkg-deb --extract dist/fprintd-fte7001_2.3-2_amd64.deb /tmp/pkgroot
