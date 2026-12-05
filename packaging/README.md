@@ -1,25 +1,35 @@
 # One-Mix3 Pro Debian package
 
-`build-deb.sh` creates a local, amd64 `.deb` for Ubuntu 24.04 with the
-custom libfprint driver, a private libgpiod runtime, fprintd systemd drop-in,
-spidev buffer configuration, and persistent SPI binding service. It does not
-replace Ubuntu's system libfprint package or touch enrolled prints.
+`build-deb.sh` creates an amd64 `.deb` for Ubuntu 24.04 with the custom
+libfprint driver, a private libgpiod runtime, fprintd systemd drop-in, a
+Windows-DriverStore firmware extraction utility, spidev buffer configuration,
+and persistent SPI binding service. It does not replace Ubuntu's system
+libfprint package or touch enrolled prints.
 
-The package's libfprint binary contains the FT9338 proprietary firmware image
-from the local build. Keep the `.deb` private unless redistribution rights
-for that firmware are obtained. The GitHub-prepared source bundle excludes the
-firmware include and the `.deb`.
+The `.deb` and its driver binary do not contain the proprietary FT9338 firmware.
+After installing the package, provision the firmware locally from the Windows
+DriverStore (the Windows volume may be mounted read-only):
+
+```sh
+sudo fte7001-extract-firmware \
+  /media/$USER/Windows/Windows/System32/DriverStore/FileRepository/<driver-package> \
+  --output /usr/share/fprintd-fte7001/ft9338-firmware.bin
+```
+
+The utility accepts only the expected 14,136-byte image and SHA-256. Keep the
+extracted file private; the package does not grant redistribution rights.
+The GitHub Actions workflow builds the same firmware-free `.deb` and uploads it
+as an artifact.
 
 ## Build
 
-First configure and compile libfprint with the FTE7001 firmware provisioned
-locally (see `docs/firmware.md`):
+Configure and compile libfprint without provisioning or embedding the firmware:
 
 ```sh
 meson setup build -Ddrivers=fte7001 -Dudev_rules=disabled \
   -Dintrospection=false -Ddoc=false --prefix=/usr
 ninja -C build
-GPIOD_LIB=/path/to/libgpiod.so.3.1.2 BUILD_DIR=build \
+GPIOD_LIB=/path/to/libgpiod.so.3.1.2 BUILD_DIR=build VERSION=2.3-2 \
   OUT_DIR=dist packaging/build-deb.sh
 ```
 
@@ -33,12 +43,13 @@ This package is built for the One-Mix3 Pro DMI profile and the Ubuntu 24.04
 amd64 ABI. Review the package before installation:
 
 ```sh
-dpkg-deb --info dist/fprintd-fte7001_2.3-1_amd64.deb
-dpkg-deb --contents dist/fprintd-fte7001_2.3-1_amd64.deb
+dpkg-deb --info dist/fprintd-fte7001_2.3-2_amd64.deb
+dpkg-deb --contents dist/fprintd-fte7001_2.3-2_amd64.deb
 ```
 
-Install locally with `sudo dpkg -i ...`, then reboot so the spidev module
-loads with the packaged `bufsiz=32768` setting. After reboot, verify
+Install locally with `sudo dpkg -i ...`, then provision the firmware using the
+packaged utility before the next cold sensor initialization. Reboot so the
+spidev module loads with the packaged `bufsiz=32768` setting. After reboot, verify
 `/sys/module/spidev/parameters/bufsiz`, the SPI driver symlink, and
 `fprintd-enroll`/`fprintd-verify`. Existing fingerprints are not deleted.
 

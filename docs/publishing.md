@@ -6,13 +6,13 @@ copyright terms; the downstream changes do not grant rights to vendor firmware.
 
 ## Files that must stay private
 
-- `libfprint/drivers/ft9338-firmware.inc` is a generated, proprietary firmware
-  include and is intentionally absent from the source bundle. The local
-  importer only accepts the documented firmware payload. Do not commit the
-  raw payload or generated include without written redistribution permission.
-- The locally built `.deb` embeds that firmware in the driver library. It is
-  not part of this source bundle and must not be attached to a public release
-  unless redistribution is authorized.
+- The proprietary FT9338 firmware is intentionally absent from the source tree
+  and Debian package. The extraction utility accepts only the documented
+  payload size and SHA-256. Do not commit the raw payload or generated local
+  runtime firmware file without written redistribution permission.
+- GitHub Actions uploads a firmware-free `.deb` artifact. Verify the package
+  contents before attaching it to a release; never add a locally provisioned
+  firmware file or a package that embeds it without redistribution permission.
 - Personal fingerprint templates, probe dumps, enrollment data, and device logs
   are biometric data; none belong in source control or issue attachments. The
   only fingerprint images in the upstream tree are the NIST examples in
@@ -20,10 +20,10 @@ copyright terms; the downstream changes do not grant rights to vendor firmware.
 
 ## Checks before publishing
 
-1. Confirm the GitHub checkout excludes the firmware include and any local
+1. Confirm the GitHub checkout excludes local firmware files and any local
    build, package, probe, or enrollment artifacts.
-2. Run `git diff --check`, the standalone matcher test, and the project's
-   applicable build/tests after restoring authorized local firmware.
+2. Run `git diff --check`, the matcher and firmware-loader tests, and the
+   firmware-free build/package workflow.
 3. Keep the hardware-specific claims in README/docs distinct from measured
    results. The v2 descriptor serialization is covered by synthetic tests;
    the v2 package has not been installed on the device, and a real GDM

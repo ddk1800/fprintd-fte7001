@@ -136,7 +136,7 @@ driver_sources = {
     'elanspi' :
         [ 'drivers/elanspi.c' ],
     'fte7001' :
-        [ 'drivers/fte7001.c', 'drivers/fte7001-matcher.c' ],
+        [ 'drivers/fte7001.c', 'drivers/fte7001-matcher.c', 'drivers/fte7001-firmware.c' ],
     'nb1010' :
         [ 'drivers/nb1010.c' ],
     'virtual_image' :

@@ -4,8 +4,9 @@ Architecture: @ARCH@
 Section: misc
 Priority: optional
 Maintainer: FTE7001 Linux contributors
-Depends: fprintd (>= 1.94.3), systemd, init-system-helpers, libc6, libglib2.0-0t64, libgusb2, libgudev-1.0-0, libusb-1.0-0, libjson-glib-1.0-0
+Depends: fprintd (>= 1.94.3), systemd, init-system-helpers, python3, libc6, libglib2.0-0t64, libgusb2, libgudev-1.0-0, libusb-1.0-0, libjson-glib-1.0-0
 Description: FTE7001/FT9338 fingerprint support for fprintd
  Custom libfprint driver for the FocalTech FT9338 SPI sensor used by the
- One-Mix3 Pro. This package is hardware-specific and keeps the distribution's
- system libfprint package unchanged.
+ One-Mix3 Pro, with a utility to provision firmware from an installed Windows
+ driver. Firmware is not bundled; the distribution's system libfprint stays
+ unchanged.

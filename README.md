@@ -1,5 +1,29 @@
 # FocalTech FTE7001 / FT9338 Linux Driver (downstream libfprint)
 
+> **Firmware is not included in the source or Debian package.** The sensor's
+> proprietary 14,136-byte image must be extracted locally from the Windows
+> DriverStore. On Windows, find the fingerprint driver's package under
+> `C:\Windows\System32\DriverStore\FileRepository` (typically a directory
+> named `winbiodriverspiumdf.inf_amd64_*`) and run from this repository in
+> PowerShell:
+>
+> ```powershell
+> $driverDir = 'C:\Windows\System32\DriverStore\FileRepository\winbiodriverspiumdf.inf_amd64_<suffix>'
+> py -3 scripts\extract-ft9338-firmware.py $driverDir --output "$env:TEMP\ft9338-firmware.bin"
+> ```
+>
+> Then copy that file to Linux, or mount the Windows volume read-only and scan
+> the DriverStore directory with the package utility:
+>
+> ```sh
+> sudo fte7001-extract-firmware /path/to/driver-directory-or-image.bin \
+>   --output /usr/share/fprintd-fte7001/ft9338-firmware.bin
+> ```
+>
+> The utility verifies the expected image before writing it. Keep the firmware
+> local; extraction does not grant redistribution rights. Details: [firmware
+> provisioning](docs/firmware.md).
+
 > **Downstream tree** based on the official libfprint `v1.94.10` release,
 > adding support for the FocalTech **FT9338** fingerprint sensor
 > (ACPI `_HID`: **FTE7001**, found in the One Mix 3 and similar
@@ -19,9 +43,10 @@
 >   7 impostor images reaches 4.24. The sensor yields ~1 NBIS minutia
 >   per frame, so the FpImageDevice+NBIS path cannot work; the driver
 >   therefore implements enroll/verify itself.
-> - `libfprint/drivers/ft9338-firmware.inc` — local build input containing
->   proprietary vendor firmware. The GitHub-prepared source bundle excludes
->   this file; see [firmware provisioning](docs/firmware.md).
+> - `libfprint/drivers/fte7001-firmware.c` — runtime firmware loader. The
+>   Debian package contains the driver and the Windows-DriverStore extractor,
+>   but not the proprietary image; provision it locally as described in
+>   [firmware provisioning](docs/firmware.md).
 > - SPI core additions (backported from the fte3600 downstream fork):
 >   `fpi_spi_transfer_set_full_duplex()` for single-CS full-duplex
 >   transfers, `fpi_spi_transfer_set_sensitive()` to redact biometric
@@ -119,9 +144,11 @@ meson setup build -Ddrivers=fte7001 -Dudev_rules=disabled \
 ninja -C build
 ```
 
-Requirements: libgpiod ≥ 2.0 plus the usual libfprint dependencies. A locally
-provisioned `ft9338-firmware.inc` is required; the GitHub-prepared bundle does
-not redistribute the proprietary firmware. See [firmware provisioning](docs/firmware.md).
+Requirements: libgpiod ≥ 2.0 plus the usual libfprint dependencies. Building
+does not require or embed the proprietary image. On cold sensor initialization,
+the driver validates and loads the locally provisioned file at
+`/usr/share/fprintd-fte7001/ft9338-firmware.bin`; see
+[firmware provisioning](docs/firmware.md).
 Install the built `libfprint-2.so` with your distribution's stock
 fprintd (1.94.x) — fprintd itself is not patched.
 

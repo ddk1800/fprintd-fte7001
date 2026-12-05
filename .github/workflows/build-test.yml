@@ -7,31 +7,19 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    container:
-      image: archlinux:base
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Detect local firmware
-        id: firmware
+      - name: Install build dependencies
         run: |
-          if [[ -f libfprint/drivers/ft9338-firmware.inc ]]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Driver build skipped: proprietary firmware is not in the public source tree."
-          fi
-      - name: Install dependencies
-        if: steps.firmware.outputs.available == 'true'
-        run: |
-          pacman -Syu --noconfirm \
-            base-devel git meson ninja gcc \
-            glib2 glib2-devel libgpiod libgusb libusb libgudev \
-            json-glib cairo pixman openssl gtk3 \
-            gobject-introspection
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential dpkg-dev meson ninja-build pkg-config python3 \
+            libglib2.0-dev libgusb-dev libgudev-1.0-dev libusb-1.0-0-dev \
+            libjson-glib-dev libgpiod-dev libcairo2-dev libpixman-1-dev \
+            libssl-dev libudev-dev
       - name: Meson setup
-        if: steps.firmware.outputs.available == 'true'
         run: |
           meson setup build \
             -Ddrivers=fte7001 \
@@ -40,8 +28,48 @@ jobs:
             -Ddoc=false \
             -Dgtk-examples=false
       - name: Build
-        if: steps.firmware.outputs.available == 'true'
         run: ninja -C build
+      - name: libfprint unit tests
+        run: meson test -C build --suite unit-tests --print-errorlogs
+      - name: Matcher and firmware-loader tests
+        run: |
+          gcc -O2 -Wall -Wextra -Werror -I libfprint/drivers \
+            -o /tmp/matcher-test \
+            tests/fte7001/matcher-test.c \
+            libfprint/drivers/fte7001-matcher.c -lm
+          /tmp/matcher-test
+          gcc -O2 -Wall -Wextra -Werror $(pkg-config --cflags glib-2.0) \
+            -I libfprint/drivers -o /tmp/firmware-test \
+            tests/fte7001/firmware-test.c \
+            libfprint/drivers/fte7001-firmware.c $(pkg-config --libs glib-2.0)
+          /tmp/firmware-test
+      - name: Build firmware-free Debian package
+        run: |
+          gpiod_lib="$(pkg-config --variable=libdir libgpiod)/libgpiod.so.3"
+          test -e "$gpiod_lib"
+          GPIOD_LIB="$gpiod_lib" BUILD_DIR=build VERSION=2.3-2 \
+            OUT_DIR=dist packaging/build-deb.sh
+          dpkg-deb --info dist/fprintd-fte7001_2.3-2_amd64.deb
+          install -d /tmp/pkgroot
+          dpkg-deb --extract dist/fprintd-fte7001_2.3-2_amd64.deb /tmp/pkgroot
+          test -x /tmp/pkgroot/usr/bin/fte7001-extract-firmware
+          test -f /tmp/pkgroot/usr/lib/fprintd-fte7001/libfprint-2.so.2.0.0
+          test ! -e /tmp/pkgroot/usr/share/fprintd-fte7001/ft9338-firmware.bin
+          python3 -m py_compile /tmp/pkgroot/usr/bin/fte7001-extract-firmware
+          printf 'not firmware' > /tmp/invalid-driver.bin
+          if /tmp/pkgroot/usr/bin/fte7001-extract-firmware \
+            /tmp/invalid-driver.bin --output /tmp/should-not-exist.bin; then
+            echo 'extractor accepted invalid data' >&2
+            exit 1
+          fi
+          test ! -e /tmp/should-not-exist.bin
+      - name: Upload Debian package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fprintd-fte7001_2.3-2_amd64
+          path: dist/fprintd-fte7001_2.3-2_amd64.deb
+          if-no-files-found: error
+          retention-days: 30
 
   matcher-test:
     runs-on: ubuntu-latest

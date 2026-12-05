@@ -5,8 +5,8 @@
  * FocalTech 93xx family.  Key differences from FT9361:
  *   - RAM-loaded firmware: no on-chip boot ROM for the sensor stack.
  *     After S5 power loss the chip sits in A-CUT boot and img_open()
- *     downloads the 14136 B blob (05 FA), verifies it (04 FB), then
- *     double-resets the chip to make it execute (2026-10-06).
+ *     loads a locally provisioned 14136 B image, verifies it, then
+ *     double-resets the chip to make it execute.
  *   - No 0x76 CAPTURE_MODE register
  *   - 0x30 gate: read 0x30 (verify 0xBB) immediately before 04FB capture
  *   - Image: 88 x 88 = 7744 B  (vs. 64 x 80 = 5120 B)
@@ -17,6 +17,7 @@
  */
 
 #include "fte7001.h"
+#include "fte7001-firmware.h"
 #include "drivers_api.h"
 #include "fte7001-matcher.h"
 
@@ -32,10 +33,10 @@
 #include <sys/stat.h>
 #include <sys/utsname.h>
 
-/* Embedded FT9338 cold-boot firmware blob (Windows cold-boot capture verified, 14136 B) */
-#include "ft9338-firmware.inc"
-
 #define FP_COMPONENT "fte7001"
+#define FT9338_FIRMWARE_PATH "/usr/share/fprintd-fte7001/ft9338-firmware.bin"
+#define FT9338_FIRMWARE_SHA256 \
+  "3bd69cf5690378756ac9bea5e8021a5c1fa152c12c752b97f98e34dbf9ac7637"
 
 /* ----- GPIO profiles (OneMix3) ----- */
 static const Fte7001GpioProfile fte7001_gpio_profiles[] = {
@@ -100,6 +101,7 @@ struct _FpiDeviceFte7001
   guint             fe_round;          /* FE check loop counter */
   guint             warm_retries;      /* warm-path MCU idle re-reads before falling to cold */
   guint16           chip_id;
+  guint8           *firmware_blob;
   guint8           *fw_write_buf;      /* 05 FA transfer buffer (header+blob+tail) */
   guint8           *fw_readback_buf;  /* 04 FB RX buffer */
 
@@ -280,6 +282,33 @@ fte7001_submit_firmware_write (FpiSsm *ssm)
   fpi_spi_transfer_write_full (transfer, self->fw_write_buf,
                                6 + FT9338_FW_BLOB_SIZE + 1, NULL);
   fte7001_submit_transfer (ssm, transfer, TRUE);
+}
+
+static gboolean
+fte7001_load_firmware (FpiDeviceFte7001 *self,
+                       GError          **error)
+{
+  gsize payload_size = 0;
+
+  if (self->firmware_blob)
+    return TRUE;
+
+  if (!fte7001_firmware_load (FT9338_FIRMWARE_PATH,
+                              FT9338_FW_BLOB_SIZE,
+                              FT9338_FIRMWARE_SHA256,
+                              &self->firmware_blob,
+                              &payload_size,
+                              error))
+    {
+      g_prefix_error (error,
+                      "FT9338 firmware unavailable or invalid at %s: ",
+                      FT9338_FIRMWARE_PATH);
+      return FALSE;
+    }
+
+  g_assert (payload_size == FT9338_FW_BLOB_SIZE);
+  memcpy (self->fw_write_buf + 6, self->firmware_blob, payload_size);
+  return TRUE;
 }
 
 /* 04 FB readback (full-duplex, 14144 B).  TX 7-byte cmd + zero padding. */
@@ -877,6 +906,15 @@ fte7001_init_handler (FpiSsm *ssm, FpDevice *dev)
 
     /* --- Cold: GPIO reset 10 ms → deassert → settle 50 ms --- */
     case FTE7001_INIT_COLD_RESET_ASSERT:
+      {
+        GError *error = NULL;
+
+        if (!fte7001_load_firmware (self, &error))
+          {
+            fpi_ssm_mark_failed (ssm, error);
+            return;
+          }
+      }
       fte7001_set_hardware_reset (ssm, self, TRUE);
       return;
     case FTE7001_INIT_COLD_RESET_HOLD:
@@ -1057,14 +1095,14 @@ fte7001_init_handler (FpiSsm *ssm, FpDevice *dev)
            off++)
         {
           if (memcmp (self->fw_readback_buf + off,
-                      ft9338_firmware_blob, 64) == 0)
+                      self->firmware_blob, 64) == 0)
             {
               found = TRUE;
               break;
             }
         }
       if (!found ||
-          memcmp (self->fw_readback_buf + off, ft9338_firmware_blob,
+          memcmp (self->fw_readback_buf + off, self->firmware_blob,
                   FT9338_FW_BLOB_SIZE) != 0)
         {
           /* Wipe either way: the buffer holds a full firmware copy. */
@@ -2244,7 +2282,6 @@ fpi_device_fte7001_init (FpiDeviceFte7001 *self)
   self->fw_write_buf[3] = FT9338_FW_ADDR_LOW;
   self->fw_write_buf[4] = 0x37;       /* len hi: 0x3738 = 14136 */
   self->fw_write_buf[5] = 0x38;       /* len lo */
-  memcpy (self->fw_write_buf + 6, ft9338_firmware_blob, FT9338_FW_BLOB_SIZE);
   self->fw_write_buf[6 + FT9338_FW_BLOB_SIZE] = 0x00;  /* tail */
 
   /* Firmware readback RX buffer */
@@ -2261,6 +2298,9 @@ fpi_device_fte7001_finalize (GObject *object)
   fte7001_release_gpio (self);
   g_free (self->capture_tx);
   g_free (self->capture_rx);
+  fte7001_firmware_free (self->firmware_blob, FT9338_FW_BLOB_SIZE);
+  fte7001_clear_sensitive (self->fw_write_buf,
+                           6 + FT9338_FW_BLOB_SIZE + 1);
   g_free (self->fw_write_buf);
   g_free (self->fw_readback_buf);
   fte7001_clear_enroll_frames (self);

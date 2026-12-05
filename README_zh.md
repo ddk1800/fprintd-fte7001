@@ -20,8 +20,8 @@
   路线不可用，驱动自行实现录入/比对。匹配器只读每帧第 7–87 行（前 616 B 是 SPI 回显带，
   不是图像，即 88×81），阈值 `FT9338_MATCH_THRESHOLD` = 5.0：32 张真指探针离线过 22/32
   （模拟质量闸门后 30/32），7 张异指最高 4.24、无一通过。
-- `libfprint/drivers/ft9338-firmware.inc` — 本地构建所需的专有厂商固件。GitHub 准备目录不含此文件；见
-  [固件准备说明](docs/firmware.md)。
+- `libfprint/drivers/fte7001-firmware.c` — 运行时固件加载器。Debian 包包含驱动和 Windows DriverStore
+  提取工具，但不包含专有固件；请按[固件说明](docs/firmware.md)在本地提供。
 - SPI 核心补充（从 fte3600 下游 fork 回移）：`fpi_spi_transfer_set_full_duplex()`（单 CS 全双工）、
   `fpi_spi_transfer_set_sensitive()`（把生物特征从调试日志里脱敏）、`fpi_print_get_type()`。
 - 设备核心：允许对已挂起的设备执行 `fp_device_close()`。挂起时已取消所有在跑动作，旧逻辑仍拒绝关闭，
@@ -80,12 +80,12 @@ meson setup build -Ddrivers=fte7001 -Dudev_rules=disabled \
 ninja -C build
 ```
 
-依赖：libgpiod ≥ 2.0 以及 libfprint 的常规依赖。把构建出的 `libfprint-2.so` 配发行版自带的
-fprintd（1.94.x）使用 —— fprintd 本身**不需要**打补丁。
+依赖：libgpiod ≥ 2.0 以及 libfprint 的常规依赖。构建不需要也不会嵌入专有固件。冷启动时，驱动会校验
+并加载 `/usr/share/fprintd-fte7001/ft9338-firmware.bin`；详见[固件说明](docs/firmware.md)。把构建出的
+`libfprint-2.so` 配发行版自带的 fprintd（1.94.x）使用 —— fprintd 本身**不需要**打补丁。
 
 全双工固件读回帧为 14,144 字节；spidev 缓冲至少需要这么大，已验证设置为 32768。One-Mix3 Pro 的
-Debian 包说明见 [packaging/README.md](packaging/README.md)。GitHub 准备目录不含专有固件；本地构建前需按
-[固件说明](docs/firmware.md) 提供授权的固件文件。
+Debian 包说明见 [packaging/README.md](packaging/README.md)。GitHub Actions 会构建不含固件的 `.deb` 并上传为流水线附件。
 
 ## 匹配器测试
 

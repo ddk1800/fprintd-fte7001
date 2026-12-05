@@ -2,9 +2,9 @@
 
 The FT9338 requires a proprietary 14,136-byte RAM firmware image on cold boot.
 The image is **not covered by the repository's LGPL license** and is excluded
-from the GitHub-prepared source bundle. Do not publish the image, generated
-`ft9338-firmware.inc`, or a Debian package containing it unless you have
-explicit redistribution permission from its copyright holder.
+from both the source bundle and Debian package. Do not publish the image or a
+package containing it unless you have explicit redistribution permission from
+its copyright holder.
 
 ## Obtain the payload from the installed Windows driver
 
@@ -32,33 +32,29 @@ py -3 scripts\extract-ft9338-firmware.py $driverDir --output "$env:TEMP\ft9338-f
 
 If the package directory differs, substitute the actual installed DriverStore
 path. The extractor prints the source file and byte offset for each verified
-match; it refuses to emit data if no exact match is found. Then provision the
-local build include using the existing size/hash-gated importer:
-
-```powershell
-py -3 scripts\import-fte7001-firmware.py "$env:TEMP\ft9338-firmware.bin"
-Remove-Item "$env:TEMP\ft9338-firmware.bin"
-```
-
-Keep the generated `libfprint/drivers/ft9338-firmware.inc` local and do not
-commit or distribute the extracted `.bin` file. The extraction procedure does
-not grant redistribution rights; see `docs/licensing.md`.
-
-If working from Linux instead, mount the Windows volume read-only and pass the
-corresponding DriverStore directory to the same extractor. Do not modify the
-Windows volume during inspection.
-
-## Provision a local build
-
-A local build requires an authorized raw payload. The importer accepts only
-the known image size and SHA-256, then creates the ignored local include file:
+match; it refuses to emit data if no exact match is found. The PowerShell
+command above writes a raw image to `%TEMP%`; copy it to Linux if Windows is
+currently running. Alternatively, mount the Windows volume read-only on Linux
+and use the packaged utility directly against the DriverStore directory or the
+previously extracted raw image:
 
 ```sh
-python3 scripts/import-fte7001-firmware.py /path/to/authorized-ft9338.bin
+sudo fte7001-extract-firmware /path/to/driver-directory-or-image.bin \
+  --output /usr/share/fprintd-fte7001/ft9338-firmware.bin
 ```
 
-The raw input is not copied into the repository. Treat both the input and the
-generated include as proprietary firmware. If you cannot lawfully obtain or
-use the exact image, do not build or install this driver. The local `.deb`
-produced for the device owner is a separate artifact and is not part of the
-source publication archive.
+Keep the extracted file private. The extraction procedure does not grant
+redistribution rights; see `docs/licensing.md`.
+
+## Firmware loading behavior
+
+The driver binary and Debian package are built without firmware. On a cold
+sensor boot, the driver reads
+`/usr/share/fprintd-fte7001/ft9338-firmware.bin`, then checks its exact size
+and SHA-256 before uploading. If the file is absent or invalid, the cold
+initialization fails without uploading unknown data. A sensor that already has
+firmware in volatile RAM may take the warm path without reading the file.
+
+The file is not copied into the repository. If you cannot lawfully obtain or
+use the exact image, do not provision it. The source and package builds do not
+require or include the firmware.

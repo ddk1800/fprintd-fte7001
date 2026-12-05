@@ -5,7 +5,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 BUILD_DIR=${BUILD_DIR:-"$ROOT/build"}
 GPIOD_LIB=${GPIOD_LIB:-/usr/local/lib/fte7001/libgpiod.so.3.1.2}
 OUT_DIR=${OUT_DIR:-"$ROOT/dist"}
-VERSION=${VERSION:-2.3-1}
+VERSION=${VERSION:-2.3-2}
 ARCH=$(dpkg --print-architecture)
 MULTIARCH=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
 
@@ -25,6 +25,8 @@ LIBFPRINT="$MESON_STAGE/usr/lib/$MULTIARCH/libfprint-2.so.2.0.0"
 install -d "$PKGROOT/DEBIAN" \
   "$PKGROOT/usr/lib/fprintd-fte7001" \
   "$PKGROOT/usr/libexec/fte7001" \
+  "$PKGROOT/usr/bin" \
+  "$PKGROOT/usr/share/fprintd-fte7001" \
   "$PKGROOT/usr/lib/systemd/system/fprintd.service.d" \
   "$PKGROOT/usr/lib/systemd/system" \
   "$PKGROOT/etc/modprobe.d" \
@@ -36,11 +38,14 @@ install -m 0644 "$GPIOD_LIB" "$PKGROOT/usr/lib/fprintd-fte7001/libgpiod.so.3.1.2
 ln -s libgpiod.so.3.1.2 "$PKGROOT/usr/lib/fprintd-fte7001/libgpiod.so.3"
 install -m 0755 "$ROOT/packaging/deb/bind-spidev" "$PKGROOT/usr/libexec/fte7001/bind-spidev"
 install -m 0755 "$ROOT/packaging/deb/unbind-spidev" "$PKGROOT/usr/libexec/fte7001/unbind-spidev"
+install -m 0755 "$ROOT/scripts/extract-ft9338-firmware.py" "$PKGROOT/usr/bin/fte7001-extract-firmware"
 install -m 0644 "$ROOT/packaging/deb/fte7001-spidev-bind.service" "$PKGROOT/usr/lib/systemd/system/fte7001-spidev-bind.service"
 install -m 0644 "$ROOT/packaging/deb/fprintd.service.d/99-fte7001.conf" "$PKGROOT/usr/lib/systemd/system/fprintd.service.d/99-fte7001.conf"
 install -m 0644 "$ROOT/packaging/deb/fte7001-spidev.conf" "$PKGROOT/etc/modprobe.d/fte7001-spidev.conf"
 install -m 0644 "$ROOT/packaging/deb/copyright" "$PKGROOT/usr/share/doc/fprintd-fte7001/copyright"
 install -m 0644 "$ROOT/packaging/deb/copyright.libgpiod" "$PKGROOT/usr/share/doc/fprintd-fte7001/copyright.libgpiod"
+install -m 0644 "$ROOT/packaging/README.md" "$PKGROOT/usr/share/doc/fprintd-fte7001/README.md"
+install -m 0644 "$ROOT/docs/firmware.md" "$PKGROOT/usr/share/doc/fprintd-fte7001/firmware.md"
 
 python3 - "$ROOT/packaging/deb/control.in" "$PKGROOT/DEBIAN/control" "$VERSION" "$ARCH" <<'PY'
 from pathlib import Path
