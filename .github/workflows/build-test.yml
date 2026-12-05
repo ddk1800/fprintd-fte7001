@@ -34,8 +34,15 @@ jobs:
           ./configure --prefix="$prefix" --enable-tools=no
           make -j2
           make install
+          gpiod_lib="$prefix/lib/libgpiod.so.3.1.2"
+          if [[ ! -f "$gpiod_lib" ]]; then
+            echo "::error::libgpiod runtime was not installed at $gpiod_lib"
+            ls -lR "$prefix/lib" || true
+            exit 1
+          fi
           echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$prefix/lib" >> "$GITHUB_ENV"
+          echo "GPIOD_LIB=$gpiod_lib" >> "$GITHUB_ENV"
       - name: Meson setup
         run: |
           meson setup build \
@@ -62,9 +69,11 @@ jobs:
           /tmp/firmware-test
       - name: Build firmware-free Debian package
         run: |
-          gpiod_lib="$RUNNER_TEMP/libgpiod/lib/libgpiod.so.3.1.2"
-          test -f "$gpiod_lib"
-          GPIOD_LIB="$gpiod_lib" BUILD_DIR=build VERSION=2.3-2 \
+          if [[ ! -f "$GPIOD_LIB" ]]; then
+            echo "::error::missing libgpiod runtime at $GPIOD_LIB"
+            exit 1
+          fi
+          GPIOD_LIB="$GPIOD_LIB" BUILD_DIR=build VERSION=2.3-2 \
             OUT_DIR=dist packaging/build-deb.sh
           dpkg-deb --info dist/fprintd-fte7001_2.3-2_amd64.deb
           install -d /tmp/pkgroot
