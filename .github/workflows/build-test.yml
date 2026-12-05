@@ -50,7 +50,8 @@ jobs:
             -Dudev_rules=disabled \
             -Dintrospection=false \
             -Ddoc=false \
-            -Dgtk-examples=false
+            -Dgtk-examples=false \
+            --prefix=/usr
       - name: Build
         run: ninja -C build
       - name: libfprint unit tests
